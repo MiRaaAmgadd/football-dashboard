@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Football Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white font-sans">
+
+<div class="max-w-5xl mx-auto py-10">
+    <h1 class="text-3xl font-bold text-center mb-8 text-green-400">🏆 Football League Dashboard</h1>
+
+    <!-- 🟢 Teams Table -->
+    <div class="bg-gray-800 rounded-lg shadow-md overflow-hidden mb-10">
+        <h2 class="text-xl font-semibold p-4 border-b border-gray-700">League Table</h2>
+
+        <div id="teams-loader" class="text-center py-4 hidden">Loading teams...</div>
+        <div id="teams-error" class="text-center py-4 text-red-400 hidden">Error loading teams.</div>
+
+        <table class="min-w-full divide-y divide-gray-700">
+            <thead class="bg-gray-700">
+            <tr>
+                <th class="px-3 py-3 text-center">#</th>
+                <th class="px-6 py-3 text-left">Team</th>
+                <th class="px-3 py-3 text-center">P</th>
+                <th class="px-3 py-3 text-center">W</th>
+                <th class="px-3 py-3 text-center">L</th>
+                <th class="px-3 py-3 text-center hidden sm:table-cell">GD</th>
+                <th class="px-3 py-3 text-center">Pts</th>
+            </tr>
+            </thead>
+            <tbody id="teams-list" class="divide-y divide-gray-800"></tbody>
+        </table>
+    </div>
+
+    <!-- ⚽ Matches Section -->
+    <div class="bg-gray-800 rounded-lg shadow-md p-4">
+        <h2 class="text-xl font-semibold mb-4 border-b border-gray-700 pb-2">Recent Matches</h2>
+        <div id="matches-loader" class="text-center py-4 hidden">Loading matches...</div>
+        <div id="matches-error" class="text-center py-4 text-red-400 hidden">Error loading matches.</div>
+        <div id="matches-list" class="grid sm:grid-cols-2 gap-4"></div>
+    </div>
+</div>
+
+<!-- 🧠 JavaScript Logic -->
+<script>
+    const API_BASE_URL = 'http://localhost:8080/api/v1';
+
+    const MOCK_MATCHES = [
+        { id: 101, homeTeam: "Manchester United", awayTeam: "Brighton & Hove Albion", homeScore: 4, awayScore: 2, date: "2025-10-25" },
+        { id: 102, homeTeam: "Liverpool FC", awayTeam: "Manchester United", homeScore: 1, awayScore: 2, date: "2025-10-19" },
+        { id: 103, homeTeam: "Chelsea FC", awayTeam: "Tottenham Hotspur", homeScore: 3, awayScore: 0, date: "2025-10-19" },
+        { id: 104, homeTeam: "Arsenal FC", awayTeam: "Liverpool FC", homeScore: 2, awayScore: 2, date: "2025-10-12" },
+    ];
+
+    async function fetchTeamsFromRealApi() {
+        console.log(`Fetching teams from ${API_BASE_URL}/teams...`);
+        const response = await fetch(`${API_BASE_URL}/teams`);
+        if (!response.ok) throw new Error(`HTTP Error Status: ${response.status}`);
+        return response.json();
+    }
+
+    function renderTeams(teams) {
+        const listEl = document.getElementById('teams-list');
+        listEl.innerHTML = '';
+        teams.forEach((team, index) => {
+            const row = document.createElement('tr');
+            const rank = index + 1;
+            const goalDifference = team.goalsFor - team.goalsAgainst;
+            let pointColor = 'text-gray-300';
+            if (rank <= 3) pointColor = 'text-green-400 font-bold';
+            else if (rank === 4) pointColor = 'text-blue-400 font-semibold';
+            else if (rank >= 5) pointColor = 'text-yellow-400';
+
+            row.className = 'hover:bg-gray-800 transition-colors duration-150';
+            row.innerHTML = `
+                    <td class="px-3 py-4 text-center ${rank <= 3 ? 'text-green-500' : 'text-gray-400'}">${rank}</td>
+                    <td class="px-6 py-4 text-white">${team.name}</td>
+                    <td class="px-3 py-4 text-center text-gray-400">${team.played}</td>
+                    <td class="px-3 py-4 text-center text-gray-400">${team.wins}</td>
+                    <td class="px-3 py-4 text-center text-gray-400">${team.losses}</td>
+                    <td class="px-3 py-4 text-center text-gray-400 hidden sm:table-cell">${goalDifference > 0 ? '+' : ''}${goalDifference}</td>
+                    <td class="px-3 py-4 text-center ${pointColor}">${team.points}</td>
+                `;
+            listEl.appendChild(row);
+        });
+    }
+
+    function renderMatches(matches) {
+        const listEl = document.getElementById('matches-list');
+        listEl.innerHTML = '';
+        matches.forEach(match => {
+            const matchCard = document.createElement('div');
+            const homeWin = match.homeScore > match.awayScore;
+            const awayWin = match.awayScore > match.homeScore;
+            const draw = match.homeScore === match.awayScore;
+            let resultClass = 'border-gray-700';
+            if (homeWin && match.homeTeam === "Manchester United") resultClass = 'border-green-500';
+            else if (awayWin && match.awayTeam === "Manchester United") resultClass = 'border-green-500';
+            else if (draw) resultClass = 'border-yellow-500';
+            const formatDate = (d) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+            matchCard.className = `p-4 border-l-4 rounded-lg shadow-md ${resultClass}`;
+            matchCard.innerHTML = `
+                    <p class="text-xs text-gray-500 mb-2">${formatDate(match.date)}</p>
+                    <div class="flex justify-between items-center text-lg">
+                        <span class="font-semibold ${homeWin ? 'text-green-300' : ''}">${match.homeTeam}</span>
+                        <span class="font-bold text-xl">${match.homeScore}</span>
+                    </div>
+                    <div class="flex justify-between items-center text-lg mt-1">
+                        <span class="font-semibold ${awayWin ? 'text-green-300' : ''}">${match.awayTeam}</span>
+                        <span class="font-bold text-xl">${match.awayScore}</span>
+                    </div>
+                    <p class="text-xs mt-3 text-center ${draw ? 'text-yellow-400' : (homeWin || awayWin ? 'text-green-400' : 'text-red-400')}">
+                        ${draw ? 'DRAW' : (homeWin ? `${match.homeTeam.split(' ')[0]} WINS` : `${match.awayTeam.split(' ')[0]} WINS`)}
+                    </p>
+                `;
+            listEl.appendChild(matchCard);
+        });
+    }
+
+    async function initApp() {
+        document.getElementById('teams-loader').classList.remove('hidden');
+        document.getElementById('matches-loader').classList.remove('hidden');
+        try {
+            const teams = await fetchTeamsFromRealApi();
+            renderTeams(teams);
+        } catch (error) {
+            console.error("Error connecting to Java API:", error);
+            document.getElementById('teams-error').classList.remove('hidden');
+        } finally {
+            document.getElementById('teams-loader').classList.add('hidden');
+        }
+        renderMatches(MOCK_MATCHES);
+        document.getElementById('matches-loader').classList.add('hidden');
+    }
+
+    window.onload = initApp;
+</script>
+</body>
+</html>
